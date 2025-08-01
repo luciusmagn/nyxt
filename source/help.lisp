@@ -210,20 +210,23 @@ invoking the " (:nxref :command 'toggle-modes) "command.")))))
           (:div.row
            (:div.left
             (:nradio
-              :name "theme"
-              :checked (let ((theme (or (ignore-errors (get-configured-value 'browser 'theme))
-                                        (theme *browser*))))
-                         (if (eq theme theme:+light-theme+)
-                             'theme:+light-theme+
-                             'theme:+dark-theme+))
-              :vertical t
-              :buffer buffer
-              '(theme:+light-theme+ "Light theme"
-                (nyxt::auto-configure :form '(define-configuration browser
-                                              ((theme theme:+light-theme+)))))
-              '(theme:+dark-theme+ "Dark theme"
-                (nyxt::auto-configure :form '(define-configuration browser
-                                              ((theme theme:+dark-theme+)))))))
+             :name "theme"
+             :checked (let ((theme (or (ignore-errors (get-configured-value 'browser 'theme))
+                                       (theme *browser*))))
+                        (cond ((eq theme theme:+light-theme+) 'theme:+light-theme+)
+                              ((eq theme theme:+oled-theme+) 'theme:+oled-theme+)
+                              (t 'theme:+dark-theme+)))
+             :vertical t
+             :buffer buffer
+             '(theme:+light-theme+ "Light theme"
+               (nyxt::auto-configure :form '(define-configuration browser
+                                             ((theme theme:+light-theme+)))))
+             '(theme:+dark-theme+ "Dark theme"
+               (nyxt::auto-configure :form '(define-configuration browser
+                                             ((theme theme:+dark-theme+)))))
+             '(theme:+oled-theme+ "OLED theme"
+               (nyxt::auto-configure :form '(define-configuration browser
+                                             ((theme theme:+oled-theme+)))))))
            (:div.right
             (:p "Themes for Nyxt's UI."))))
          (:div.section
@@ -447,7 +450,7 @@ The value is saved to clipboard."
       `("nav .button"
         :display "block"
         :text-align "left"
-        :font-size "small")
+        :font-size "11px")
       `("#quick-access"
         :margin-top "64px")
       `(.copyright
@@ -473,7 +476,7 @@ The value is saved to clipboard."
         :padding-top "3px"
         :margin-right "12px")
       `(".logo svg"
-        :border-radius "4px")
+        :border-radius "3px")
       `(.set-url
         :min-width "180px"
         :height "40px"
@@ -494,7 +497,7 @@ The value is saved to clipboard."
       `(.binding
         :margin-left "12px"
         :font-weight "bold"
-        :color ,theme:secondary-color))
+        :color ,theme:on-secondary-color))
     (:div
      :class "container"
      (:nav
@@ -505,7 +508,7 @@ The value is saved to clipboard."
            :title "Install a `.desktop` entry so that Nyxt can be ran from your launcher."
            '(add-desktop-entry)))
        (:nbutton
-         :text "Quick-Start"
+         :text "Slow-Start"
          :title "Display a short tutorial."
          '(quick-start))
        (:nbutton

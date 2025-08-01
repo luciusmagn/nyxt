@@ -57,7 +57,8 @@ Should be redefined by the renderer."))
 
 (define-class browser (renderer-browser)
   ((search-engines
-    (mapcar #'make-instance '(ddg-search-engine
+    (mapcar #'make-instance '(kagi-search-engine
+                              ddg-search-engine
                               wikipedia-search-engine
                               atlas-searx-search-engine))
     :type (cons search-engine *)
@@ -576,7 +577,7 @@ Return BUFFER."
   (first (active-prompt-buffers (current-window))))
 
 (export-always 'focused-buffer)
-(defun focused-buffer (&optional (window (current-window)) )
+(defun focused-buffer (&optional (window (current-window)))
   "Return the currently focused buffer."
   (find-if #'ffi-focused-p
            (list (first (active-prompt-buffers window))

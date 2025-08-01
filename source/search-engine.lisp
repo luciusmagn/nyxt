@@ -106,3 +106,11 @@ When QUERY-IN-NEW-BUFFER-P is non-nil, open the results in a new buffer."
    (control-completion-url nil))
   (:export-class-name-p t)
   (:documentation "A representation of the Atlas SearXNG search engine."))
+
+(define-class kagi-search-engine (search-engine)
+  ((name "Kagi")
+   (shortcut "kagi")
+   (control-url "https://kagi.com/search?q=~a")
+   (control-completion-url nil))
+  (:export-class-name-p t)
+  (:documentation "A representation of the Kagi Search engine"))

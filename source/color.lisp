@@ -71,7 +71,7 @@ rgb()/hsl() CSS functions representing them."))
   (flet ((display (string)
            (spinneret:with-html-string
              (:span
-              :style (format nil "background-color: ~a; color: ~a; border: 0.1em solid ~a; border-radius: 2px;"
+              :style (format nil "background-color: ~a; color: ~a; border: 0.1em solid ~a; border-radius: 0px;"
                              color (theme:contrasting-color color) (theme:contrasting-color color))
               string))))
     `(("Color" ,(display color))
