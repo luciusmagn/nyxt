@@ -6,7 +6,7 @@
 
 (in-package :electron)
 
-(alexandria:define-constant +default-wayland-opts+ '("--enable-features=UseOzonePlatform" "--ozone-platform=wayland")
+(alexandria:define-constant +default-wayland-opts+ '("--no-sandbox" "--enable-features=UseOzonePlatform" "--ozone-platform=wayland")
   :test #'equal
   :documentation "The default options to be provided to Electron on the wayland platform")
 
@@ -142,6 +142,7 @@ At the moment, we only need special options on Wayland"
          (execution-launch-opts
            (or (launch-options interface)
                (default-launch-options))))
+    (format t "~A~%" execution-launch-opts)
     (setf (process interface)
           (uiop:launch-program
            (append executable-command
