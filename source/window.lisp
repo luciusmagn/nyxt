@@ -19,7 +19,7 @@
 
 (export-always 'kill)
 (defmethod kill ((window window))
-  (mapcar #'destroy-thread* (socket-threads window))
+  (release window)
   (message
    window
    (format nil "~a.close()" (remote-symbol window))))

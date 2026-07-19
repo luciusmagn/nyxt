@@ -6,10 +6,11 @@
 (in-package :electron)
 
 (defmethod initialize-instance :after ((view view) &key)
-  (message
-   view
-   (format nil "~a = new WebContentsView(~a)"
-           (remote-symbol view) (options view))))
+  (unless (existing-p view)
+    (message
+     view
+     (format nil "~a = new WebContentsView(~a)"
+             (remote-symbol view) (options view)))))
 
 (export-always 'set-bounds)
 (defmethod set-bounds ((view view) &key x y width height)
@@ -53,7 +54,7 @@
 
 (export-always 'kill)
 (defmethod kill ((view view))
-  (mapcar #'destroy-thread* (socket-threads view))
+  (release view)
   (kill (web-contents view))
   (setf (slot-value view 'web-contents) nil))
 

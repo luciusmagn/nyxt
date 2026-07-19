@@ -117,6 +117,17 @@ At the moment, we only need special options on Wayland"
 (export-always '*interface*)
 (defvar *interface* nil)
 
+(defun development-executable-command ()
+  "Return the command used to launch Electron from a source checkout.
+
+Drop LD_LIBRARY_PATH on Unix: application launchers often set it for their
+embedded Lisp libraries, but leaking those libraries into the system Node.js
+process can make Node fail before Electron starts."
+  (append (when (and (uiop:os-unix-p)
+                     (uiop:getenv "LD_LIBRARY_PATH"))
+            '("env" "-u" "LD_LIBRARY_PATH"))
+          '("npm" "run" "start" "--")))
+
 (export-always 'launch)
 (defun launch (&optional (interface *interface*))
   (handler-case (server-running-p interface)
@@ -134,7 +145,7 @@ At the moment, we only need special options on Wayland"
          (executable-command
            (if appdir
                (list "cl-electron-server")
-               (list "npm" "run" "start" "--")))
+               (development-executable-command)))
          (execution-directory
            (if appdir
                nil
@@ -153,10 +164,16 @@ At the moment, we only need special options on Wayland"
            :output :interactive
            :directory execution-directory
            :error-output :interactive)))
-  ;; Block until the server is listening.
-  (loop until (handler-case (server-running-p interface)
-                (iolib/syscalls:enoent () (sleep 0.1)))
-        finally (return t)))
+  ;; Block until the server is listening, but don't hang forever when the
+  ;; launcher exits before creating its socket.
+  (loop
+    (when (handler-case (server-running-p interface)
+            ((or iolib/syscalls:enoent iolib/syscalls:econnrefused) () nil))
+      (return t))
+    (unless (alive-p interface)
+      (error "Electron exited before opening its server socket at ~a."
+             (server-socket-path interface)))
+    (sleep 0.1)))
 
 (defun create-socket-path (&key (interface *interface*) (id (new-id)))
   "Generate a new path suitable for a socket."
@@ -259,6 +276,14 @@ Particularly useful to avoid errors on already terminated threads."
   (:export-accessor-names-p t)
   (:documentation "Represent objects living in Electron."))
 
+(export-always 'release)
+(defmethod release ((remote-object remote-object))
+  "Stop REMOTE-OBJECT's callback threads without sending messages to Electron.
+Useful when Electron has already destroyed the corresponding object."
+  (mapc #'destroy-thread* (socket-threads remote-object))
+  (setf (socket-threads remote-object) nil)
+  remote-object)
+
 (defmethod message ((interface interface) message-contents)
   (iolib:with-open-socket (s :address-family :local
                              :remote-filename (uiop:native-namestring
@@ -285,7 +310,14 @@ Particularly useful to avoid errors on already terminated threads."
     :reader t
     :writer nil
     :type string
-    :documentation "A string that specifies the views's behavior."))
+    :documentation "A string that specifies the views's behavior.")
+   (existing-p
+    nil
+    :export t
+    :reader t
+    :writer nil
+    :type boolean
+    :documentation "Whether this object wraps an existing Electron WebContentsView."))
   (:export-class-name-p t)
   (:export-predicate-name-p t)
   (:export-accessor-names-p t)

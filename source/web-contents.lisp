@@ -167,7 +167,7 @@
 
 (export-always 'kill)
 (defmethod kill ((web-contents web-contents))
-  (mapcar #'destroy-thread* (socket-threads web-contents))
+  (release web-contents)
   (message
    web-contents
    (format nil "~a.close()" (remote-symbol web-contents))))
@@ -196,19 +196,62 @@
                              :remote-symbol new-id
                              :interface (interface web-contents))))))
 
+(defun format-window-open-handler (web-contents-symbol socket-symbol)
+  "Return JavaScript which adopts new windows as WebContentsViews.
+Events sent through SOCKET-SYMBOL have an `event' field equal to \"created\"
+or \"closed\" and a `remoteSymbol' field naming the adopted view."
+  (format nil "~a.on('error', () => {});
+~a.setWindowOpenHandler((details) => {
+    const ownerWindow = BrowserWindow.getAllWindows().find(
+        window => window.contentView.children.some(
+            view => view.webContents === ~a));
+    if (!ownerWindow) return { action: 'allow' };
+    const openerView = ownerWindow.contentView.children.find(
+        view => view.webContents === ~a);
+    return {
+        action: 'allow',
+        createWindow: (options) => {
+            const popupId = uid();
+            const popupSymbol = `GLOBALS[${popupId}]`;
+            const popupView = new WebContentsView({ webContents: options.webContents });
+            GLOBALS[popupId] = popupView;
+            popupView.setBounds(openerView.getBounds());
+            ownerWindow.contentView.addChildView(popupView);
+            ~a.write(JSON.stringify({
+                ...details,
+                event: 'created',
+                remoteSymbol: popupSymbol
+            }) + '\\n');
+            popupView.webContents.once('destroyed', () => {
+                ~a.write(JSON.stringify({
+                    event: 'closed',
+                    remoteSymbol: popupSymbol
+                }) + '\\n');
+            });
+            return popupView.webContents;
+        }
+    };
+});"
+          socket-symbol web-contents-symbol web-contents-symbol
+          web-contents-symbol socket-symbol socket-symbol))
+
 (export-always 'override-window-open-handler)
 (defmethod override-window-open-handler ((web-contents web-contents) callback)
-  (message
-   web-contents
-   (format nil "~a.setWindowOpenHandler((details) => {
-                    ~a.write(JSON.stringify(details) + '\\\n');
-                    return { action: 'deny' };
-                });"
-	       (remote-symbol web-contents)
-	       (create-node-socket-thread (lambda (response)
-						                (funcall callback response)
-						                (destroy-thread* (bt:current-thread)))
-					                  :interface (interface web-contents)))))
+  "Preserve `window.open' semantics while reporting adopted popup views.
+CALLBACK may be invoked repeatedly, once for each creation and close event."
+  (multiple-value-bind (socket-id socket-thread socket-path)
+      (create-node-socket-thread
+       (lambda (response)
+         (handler-case (funcall callback response)
+           (error (condition)
+             (warn "Window-open callback failed: ~a" condition))))
+       :interface (interface web-contents))
+    (declare (ignore socket-path))
+    (push socket-thread (socket-threads web-contents))
+    (message
+     web-contents
+     (format-window-open-handler (remote-symbol web-contents) socket-id))
+    socket-thread))
 
 (defun format-js-for-eval (js-code)
   "Escape JavaScript code so it can be safely inserted into a JS eval() call using double quotes."

@@ -1,0 +1,10 @@
+<!doctype html>
+<title>popup-parent</title>
+<script>
+  window.addEventListener('message', event => {
+    document.title = event.data;
+  });
+  setTimeout(() => {
+    window.open('popup-child.html', 'oauth-popup', 'width=500,height=600');
+  }, 100);
+</script>

@@ -55,6 +55,54 @@
         (ps:ps (setf (ps:chain document (get-elements-by-tag-name "html") 0 |innerHTML|)
                      (ps:lisp html))))))))
 
+(define-test existing-view-is-not-recreated ()
+  (let ((view (make-instance 'electron:view
+                             :existing-p t
+                             :remote-symbol "GLOBALS[42]"
+                             :interface electron:*interface*)))
+    (assert-true (electron:existing-p view))
+    (assert-string= "GLOBALS[42]" (electron:remote-symbol view))))
+
+(define-test window-open-handler-preserves-popup-semantics ()
+  (with-electron-session
+    (let* ((view (make-instance 'electron:view))
+           (web-contents (electron:web-contents view))
+           (events '())
+           (events-lock (bt:make-lock))
+           (message-received-p nil)
+           (parent-url
+             (format nil "file://~a"
+                     (uiop:native-namestring
+                      (asdf:system-relative-pathname :cl-electron
+                                                     "tests/popup-parent.html")))))
+      (electron:add-bounded-view win view
+                                 :window-bounds-alist-var bounds
+                                 :width (alexandria:assoc-value bounds :width)
+                                 :height (alexandria:assoc-value bounds :height))
+      (electron:override-window-open-handler
+       web-contents
+       (lambda (details)
+         (bt:with-lock-held (events-lock)
+           (push (alexandria:assoc-value details :event) events))))
+      (electron:add-listener
+       web-contents :page-title-updated
+       (lambda (object)
+         (setf message-received-p
+               (string= "oauth-ok" (electron:get-title object)))))
+      (electron:load-url view parent-url)
+      (flet ((event-seen-p (event)
+               (bt:with-lock-held (events-lock)
+                 (member event events :test #'string=)))
+             (wait-until (predicate &optional (timeout 5.0))
+               (loop with deadline = (+ (get-internal-real-time)
+                                        (* timeout internal-time-units-per-second))
+                     when (funcall predicate) return t
+                     when (> (get-internal-real-time) deadline) return nil
+                     do (sleep 0.05))))
+        (assert-true (wait-until (lambda () (event-seen-p "created"))))
+        (assert-true (wait-until (lambda () message-received-p)))
+        (assert-true (wait-until (lambda () (event-seen-p "closed"))))))))
+
 (defun socket-connections-count ()
   (parse-integer
    (uiop:run-program (format nil "ss -x | grep ~a | wc -l"

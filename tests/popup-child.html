@@ -1,0 +1,8 @@
+<!doctype html>
+<title>popup-child</title>
+<script>
+  setTimeout(() => {
+    opener.postMessage('oauth-ok', '*');
+    window.close();
+  }, 100);
+</script>
